@@ -208,9 +208,12 @@ function toggleNarration(fromButton=false){
     const msg = screen === 'welcome' ? WELCOME_GREETING : screen === 'playing' ? `Narration on. ${turnLabel()}.` : 'Narration on.';
     speak(msg,{flush:true,priority:3});
   }else{
-    speak('Narration off.',{flush:true,priority:3});
     voiceOn=false;
+    clearTimeout(speechTimer);
+    try{speechSynthesis.cancel()}catch{}
     persistPrefs();
+    const msg = screen === 'welcome' ? WELCOME_GREETING : screen === 'playing' ? `Narration off. ${turnLabel()}.` : 'Narration off.';
+    speak(msg,{flush:true,priority:3});
     render();
   }
   if(fromButton)document.querySelector('#narrationToggle')?.focus({preventScroll:true});
