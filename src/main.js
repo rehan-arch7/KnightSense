@@ -76,11 +76,13 @@ function render() {
   document.documentElement.dataset.contrast = highContrast ? 'high' : 'normal';
   document.documentElement.dataset.theme = settings.theme;
   document.documentElement.style.setProperty('--text-scale', settings.textSize);
-  app.innerHTML = `<header class="topbar"><div class="brand"><span class="brand-mark" aria-hidden="true">♞</span><div><div class="eyebrow">ACCESSIBLE CHESS</div><h1>${NAME}</h1></div></div><div class="top-actions"><span class="pill">${screen === 'playing' ? (mode === 'ai' ? `VS AI · ${difficulty}` : 'HOT-SEAT') : 'VOICE · TOUCH · MOUSE'}</span><button class="icon-button" id="helpBtn" aria-label="Help">?</button></div></header>
+  app.innerHTML = `<header class="topbar"><div class="brand"><span class="brand-mark" aria-hidden="true">♞</span><div><div class="eyebrow">ACCESSIBLE CHESS</div><h1>${NAME}</h1></div></div><div class="top-actions"><span class="pill">${screen === 'playing' ? (mode === 'ai' ? `VS AI · ${difficulty}` : 'HOT-SEAT') : 'VOICE · TOUCH · MOUSE'}</span>${screen === 'welcome' ? `<button class="pill narration-toggle ${voiceOn ? 'on' : ''}" id="narrationToggle" aria-pressed="${voiceOn}" title="Toggle narration (press 5)"><span aria-hidden="true">◖</span> Narration <b>${voiceOn ? 'On' : 'Off'}</b> <kbd>5</kbd></button>` : ''}<button class="icon-button" id="helpBtn" aria-label="Help">?</button></div></header>
   <main>${screen === 'playing' ? gameView() : menuView()}<section class="caption-panel" aria-label="Game narration"><div class="caption-icon" aria-hidden="true">◉</div><div><div class="eyebrow">NOW SPEAKING</div><p id="caption" aria-live="off">${escapeHtml(statusText)}</p></div><div id="live" class="sr-only" aria-live="polite"></div></section></main>
-  <footer class="key-guide"><div><kbd>F</kbd><span>Next option</span></div><div><kbd>J</kbd><span>Repeat</span></div><div><kbd>F</kbd> <b>+</b> <kbd>J</kbd><span>Select</span></div><span class="guide-note">These keys never make chess moves.</span></footer>
+  <footer class="key-guide"><div><kbd>F</kbd><span>Next option</span></div><div><kbd>J</kbd><span>Repeat</span></div><div><kbd>F</kbd> <b>+</b> <kbd>J</kbd><span>Select</span></div><div><kbd>5</kbd><span>Narration on / off</span></div><span class="guide-note">These keys never make chess moves.</span></footer>
   <div id="dialog-root"></div>`;
   document.querySelector('#helpBtn').onclick = () => { listening?.stop(); stopLocalListening(); help(); };
+  const narrationBtn = document.querySelector('#narrationToggle');
+  if (narrationBtn) narrationBtn.onclick = () => toggleNarration(true);
   if (screen === 'playing') bindBoard();
   bindControls();
   updateMenuHighlight();
@@ -139,6 +141,7 @@ function bindControls(){
 function keyDown(e){
   if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||e.ctrlKey||e.altKey||e.metaKey)return;
   if(['Space','ArrowUp','ArrowDown','PageUp','PageDown'].includes(e.code))e.preventDefault();
+  if(e.code==='Digit5'||e.code==='Numpad5'){e.preventDefault();if(!e.repeat)toggleNarration();return;}
   if(!['KeyF','KeyJ'].includes(e.code))return;
   e.preventDefault();if(e.repeat)return;held.add(e.code);
   if(held.has('KeyF')&&held.has('KeyJ')){chordKeys.add('KeyF');chordKeys.add('KeyJ');if(document.querySelector('#dialog-root .dialog-card'))dialogSelect();else doSelect();}
@@ -196,6 +199,20 @@ async function loadRemoteSave(){const remote=await loadGame();if(remote?.fen&&!l
 async function recordMove(move,source){const payload={fen:chess.fen(),pgn:chess.pgn(),mode,difficulty,side:humanSide,status:chess.isGameOver()?'over':'playing'};await saveGame(payload);saveMove({ply:chess.history().length,san:move.san,uci:`${move.from}${move.to}${move.promotion||''}`,source});}
 function readPrefs(){try{return{rate:.95,volume:1,textSize:1,theme:'system',...JSON.parse(localStorage.getItem(PREF_KEY)||'{}')}}catch{return{rate:.95,volume:1,textSize:1,theme:'system'}}}
 function persistPrefs(){const prefs={...settings,sttMode,voiceOn,highContrast,readerMode};try{localStorage.setItem(PREF_KEY,JSON.stringify(prefs))}catch{}putSettings({speech_rate:settings.rate,volume:settings.volume,theme:settings.theme,narration:voiceOn,stt_mode:sttMode,high_contrast:highContrast,screen_reader:readerMode});}
+function toggleNarration(fromButton=false){
+  if(!voiceOn){
+    voiceOn=true;
+    persistPrefs();
+    render();
+    speak('Narration on. Press F to move through the menu and J to repeat.',{flush:true,priority:3});
+  }else{
+    speak('Narration off.',{flush:true,priority:3});
+    voiceOn=false;
+    persistPrefs();
+    render();
+  }
+  if(fromButton)document.querySelector('#narrationToggle')?.focus({preventScroll:true});
+}
 function turnLabel(){return `${chess.turn()==='w'?'White':'Black'} to move${chess.isCheck()?' · in check':''}`}
 function squareDescription(sq,p){return `${saySquare(sq)}${p?`, ${p.color==='w'?'White':'Black'} ${pieceWord(p.type)}`:', empty'}`}
 function saySquare(s){return `${s[0].toUpperCase()} ${s[1]}`}

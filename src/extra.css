@@ -1,2 +1,7 @@
 :root{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}.settings-note{font-size:11px;line-height:1.5;color:#aab7ad;background:#ffffff08;padding:10px;border-radius:7px}.settings label{font-size:12px}.settings label input[type=checkbox]{accent-color:var(--accent)}.caption-panel p{font-size:28px;line-height:1.35}@media(prefers-color-scheme:light){html[data-theme=system]{--bg:#e9eee9;--panel:#fff;--panel2:#f5f7f4;--text:#17231f;--muted:#5b6b60;--line:#c7d0c8;background:#e9eee9;color-scheme:light}}
 .dialog-actions button.active{outline:3px solid var(--accent);outline-offset:3px}
+button.pill.narration-toggle{background:transparent;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:border-color .15s,color .15s}
+.narration-toggle:hover,.narration-toggle:focus-visible{border-color:var(--accent);color:var(--accent)}
+.narration-toggle.on{border-color:var(--accent-dark);color:var(--accent)}
+.narration-toggle kbd{font:600 9px 'DM Mono',monospace;border:1px solid currentColor;border-radius:4px;padding:1px 4px;opacity:.75}
+.key-guide{flex-wrap:wrap}
