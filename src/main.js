@@ -14,6 +14,7 @@ let mode = 'ai', difficulty = 'Medium', humanSide = 'w';
 let screen = 'welcome', menu = null, selection = null, lastMove = null, pendingPromotion = null, pendingKnights = null, menuActions = [];
 let voiceOn = true, micOn = false, highContrast = false, readerMode = false, listening = null, narratorBusy = false;
 let statusText = 'Welcome. Press F and J together to start.';
+const WELCOME_GREETING = `${NAME}. Press F and J together to open the game menu. On the next page, press F to choose a game mode, then press and hold F or J and press the other key to select. J repeats the current announcement. These keys never move chess pieces.`;
 let speechTimer = null, held = new Set(), chordKeys = new Set(), confirmTimer = null, confirmAction = null, lastHandledSpeech = '', lastHandledSpeechAt = 0;
 let speechStarted = false, speakRequests = 0, lastNarrationText = '';
 let activeInputSource = 'mouse', pendingDrawOffer = null, remoteSavePromise = Promise.resolve();
@@ -204,7 +205,8 @@ function toggleNarration(fromButton=false){
     voiceOn=true;
     persistPrefs();
     render();
-    speak('Narration on. Press F to move through the menu and J to repeat.',{flush:true,priority:3});
+    const msg = screen === 'welcome' ? WELCOME_GREETING : screen === 'playing' ? `Narration on. ${turnLabel()}.` : 'Narration on.';
+    speak(msg,{flush:true,priority:3});
   }else{
     speak('Narration off.',{flush:true,priority:3});
     voiceOn=false;
@@ -250,5 +252,4 @@ handleSpeech=(alternatives)=>{if(!canHear()||narratorBusy)return;const text=alte
 };
 try{const saved=JSON.parse(localStorage.getItem(PREF_KEY)||'{}');sttMode=saved.sttMode??sttMode;voiceOn=saved.voiceOn??voiceOn;highContrast=saved.highContrast??highContrast;readerMode=saved.readerMode??readerMode;}catch{}
 screen='welcome';render();initEngine();capabilities().then(c=>{backendCaps=c;if(sttMode==='auto'&&!backendCaps.openvino_stt)sttMode='browser';}).catch(()=>{});getSettings().then(s=>{if(s){settings={...settings,rate:s.speech_rate,volume:s.volume,theme:s.theme};voiceOn=s.narration;sttMode=s.stt_mode||sttMode;highContrast=s.high_contrast||highContrast;readerMode=s.screen_reader||readerMode;render();if(voiceOn&&!readerMode&&!speechStarted)setTimeout(()=>{if(voiceOn&&!speechStarted)speak(statusText,{flush:true,priority:3})},800);}}).catch(()=>{});
-const openingInstructions=`${NAME}. Press F and J together to open the game menu. On the next page, press F to choose a game mode, then press and hold F or J and press the other key to select. J repeats the current announcement. These keys never move chess pieces.`;
-window.addEventListener('load',()=>{if('speechSynthesis'in window)speechSynthesis.getVoices();setTimeout(()=>speak(openingInstructions,{flush:true,priority:3}),250);if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})});
+window.addEventListener('load',()=>{if('speechSynthesis'in window)speechSynthesis.getVoices();setTimeout(()=>speak(WELCOME_GREETING,{flush:true,priority:3}),250);if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})});
