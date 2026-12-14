@@ -1,0 +1,9 @@
+{
+  "name": "accessible-chess-game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "copy-engine": "node scripts/copy-engine.js", "postinstall": "npm run copy-engine", "dev": "vite", "prebuild": "npm run copy-engine", "build": "vite build", "preview": "vite preview" },
+  "dependencies": { "chess.js": "1.4.0", "stockfish": "16.0.0" },
+  "devDependencies": { "vite": "6.4.6" }
+}

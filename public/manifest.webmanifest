@@ -1,0 +1,10 @@
+{
+  "name": "Chess Game - Accessible Chess",
+  "short_name": "Chess Game",
+  "description": "Voice-first chess for blind, low-vision, and sighted players.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0e1714",
+  "theme_color": "#101b18",
+  "icons": [{ "src": "/chess-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

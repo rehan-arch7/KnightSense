@@ -1,0 +1,1 @@
+optimum-intel[openvino]==2.4.0
