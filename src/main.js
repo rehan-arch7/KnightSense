@@ -15,11 +15,25 @@ let screen = 'welcome', menu = null, selection = null, lastMove = null, pendingP
 let voiceOn = true, micOn = false, highContrast = false, readerMode = false, listening = null, narratorBusy = false;
 let statusText = 'Welcome. Press F and J together to start.';
 let speechTimer = null, held = new Set(), chordKeys = new Set(), confirmTimer = null, confirmAction = null, lastHandledSpeech = '', lastHandledSpeechAt = 0;
-let lastNarrationText = '';
+let speechStarted = false, speakRequests = 0, lastNarrationText = '';
 let activeInputSource = 'mouse', pendingDrawOffer = null, remoteSavePromise = Promise.resolve();
 let engine = null, engineReady = false, engineBusy = false;
 let settings = readPrefs();
 let sttMode = CONFIG.STT_MODE, backendCaps = { openvino_stt:false }, localStream=null, localContext=null, localProcessor=null, localFrames=[], silenceMs=0;
+
+function preferredVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const voices = speechSynthesis.getVoices() || [];
+  if (!voices.length) return null;
+  const lang = CONFIG.SPEECH.lang;
+  const isNetworkVoice = v => /online|natural|google/i.test(v.name);
+  const local = voices.filter(v => !isNetworkVoice(v));
+  return local.find(v => v.lang === lang)
+    || local.find(v => (v.lang || '').toLowerCase().startsWith('en'))
+    || voices.find(v => v.lang === lang)
+    || voices.find(v => (v.lang || '').toLowerCase().startsWith('en'))
+    || voices[0];
+}
 
 const speak = (text, { priority = 1, flush = false } = {}) => {
   statusText = text;
@@ -27,17 +41,36 @@ const speak = (text, { priority = 1, flush = false } = {}) => {
   if (caption) caption.textContent = text;
   if (readerMode) { const live = document.querySelector('#live'); if (live) live.textContent = text; return; }
   if (!voiceOn || !('speechSynthesis' in window)) return;
+  speakRequests++;
   clearTimeout(speechTimer);
   if (flush) speechSynthesis.cancel();
   speechTimer = setTimeout(() => {
     const utterance = new SpeechSynthesisUtterance(text);
+    const voice = preferredVoice();
+    if (voice) utterance.voice = voice;
     utterance.rate = settings.rate; utterance.volume = settings.volume; utterance.lang = CONFIG.SPEECH.lang;
     lastNarrationText = normalizeSpeech(text);
-    utterance.onstart = () => { narratorBusy=true; listening?.stop(); localFrames=[]; };
+    utterance.onstart = () => { speechStarted=true; narratorBusy=true; listening?.stop(); localFrames=[]; };
     utterance.onend = () => { narratorBusy=false; if (canHear() && listening) setTimeout(() => {if(!narratorBusy&&canHear())try{listening?.start()}catch{}}, 700); };
+    utterance.onerror = () => { narratorBusy=false; };
+    try { speechSynthesis.resume(); } catch {}
     speechSynthesis.speak(utterance);
   }, priority >= 3 ? 0 : 100);
 };
+
+let unlockTimer = null;
+function unlockSpeech() {
+  if (!('speechSynthesis' in window)) return;
+  try { speechSynthesis.resume(); } catch {}
+  if (!voiceOn || speechStarted || unlockTimer) return;
+  const seq = speakRequests;
+  unlockTimer = setTimeout(() => {
+    unlockTimer = null;
+    if (voiceOn && !speechStarted && speakRequests === seq) speak(statusText, { flush: true, priority: 3 });
+  }, 250);
+}
+document.addEventListener('pointerdown', unlockSpeech, { capture: true });
+document.addEventListener('keydown', unlockSpeech, { capture: true });
 
 function render() {
   document.documentElement.dataset.contrast = highContrast ? 'high' : 'normal';
@@ -199,6 +232,6 @@ handleSpeech=(alternatives)=>{if(!canHear()||narratorBusy)return;const text=alte
   speak('That is not related to chess. Ask me about the board or say a chess move.',{flush:true,priority:3});
 };
 try{const saved=JSON.parse(localStorage.getItem(PREF_KEY)||'{}');sttMode=saved.sttMode??sttMode;voiceOn=saved.voiceOn??voiceOn;highContrast=saved.highContrast??highContrast;readerMode=saved.readerMode??readerMode;}catch{}
-screen='welcome';render();initEngine();capabilities().then(c=>{backendCaps=c;if(sttMode==='auto'&&!backendCaps.openvino_stt)sttMode='browser';}).catch(()=>{});getSettings().then(s=>{if(s){settings={...settings,rate:s.speech_rate,volume:s.volume,theme:s.theme};voiceOn=s.narration;sttMode=s.stt_mode||sttMode;highContrast=s.high_contrast||highContrast;readerMode=s.screen_reader||readerMode;render();}}).catch(()=>{});
+screen='welcome';render();initEngine();capabilities().then(c=>{backendCaps=c;if(sttMode==='auto'&&!backendCaps.openvino_stt)sttMode='browser';}).catch(()=>{});getSettings().then(s=>{if(s){settings={...settings,rate:s.speech_rate,volume:s.volume,theme:s.theme};voiceOn=s.narration;sttMode=s.stt_mode||sttMode;highContrast=s.high_contrast||highContrast;readerMode=s.screen_reader||readerMode;render();if(voiceOn&&!readerMode&&!speechStarted)setTimeout(()=>{if(voiceOn&&!speechStarted)speak(statusText,{flush:true,priority:3})},800);}}).catch(()=>{});
 const openingInstructions=`${NAME}. Press F and J together to open the game menu. On the next page, press F to choose a game mode, then press and hold F or J and press the other key to select. J repeats the current announcement. These keys never move chess pieces.`;
-window.addEventListener('load',()=>{setTimeout(()=>speak(openingInstructions,{flush:true,priority:3}),250);if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})});
+window.addEventListener('load',()=>{if('speechSynthesis'in window)speechSynthesis.getVoices();setTimeout(()=>speak(openingInstructions,{flush:true,priority:3}),250);if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})});
