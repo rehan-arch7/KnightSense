@@ -52,8 +52,8 @@ const speak = (text, { priority = 1, flush = false } = {}) => {
     utterance.rate = settings.rate; utterance.volume = settings.volume; utterance.lang = CONFIG.SPEECH.lang;
     lastNarrationText = normalizeSpeech(text);
     utterance.onstart = () => { speechStarted=true; narratorBusy=true; listening?.stop(); localFrames=[]; };
-    utterance.onend = () => { narratorBusy=false; if (canHear() && listening) setTimeout(() => {if(!narratorBusy&&canHear())try{listening?.start()}catch{}}, 700); };
-    utterance.onerror = () => { narratorBusy=false; };
+    utterance.onend = () => { narratorBusy=false; resumeListening(700); };
+    utterance.onerror = () => { narratorBusy=false; resumeListening(700); };
     try { speechSynthesis.resume(); } catch {}
     speechSynthesis.speak(utterance);
   }, priority >= 3 ? 0 : 100);
@@ -179,6 +179,7 @@ function closeDialog(){clearTimeout(confirmTimer);const root=document.querySelec
 async function activateMic(){if(!micOn)return;if(sttMode==='openvino'||(sttMode==='auto'&&backendCaps.openvino_stt)){if(!backendCaps.openvino_stt){micOn=false;speak('Local OpenVINO speech is unavailable. Install the model or select browser speech in Settings.');return}await startLocalListening();return}if(!('SpeechRecognition'in window||'webkitSpeechRecognition'in window)){micOn=false;speak('Speech recognition is not available in this browser. Use Chrome or Edge, or play with the mouse and keys.');return}startListening()}
 async function toggleMic(){if(micOn){micOn=false;listening?.stop();stopLocalListening()}else{micOn=true;await activateMic()}persistPrefs();render();speak(`Microphone ${micOn?'on':'off'}.`,{flush:true});}
 function canHear(){return micOn&&screen==='playing'&&(!document.querySelector('#dialog-root .dialog-card')||Boolean(confirmAction||pendingPromotion))}
+function resumeListening(delay=700){if(!listening)return;setTimeout(()=>{if(canHear()&&!narratorBusy)try{listening.start()}catch{}},delay)}
 function startListening(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;listening=new SR();listening.continuous=true;listening.interimResults=false;listening.maxAlternatives=5;listening.lang='en-IN';listening.onresult=e=>{const alternatives=[];for(let i=e.resultIndex;i<e.results.length;i++)for(const a of e.results[i])alternatives.push(a.transcript);handleSpeech(alternatives)};listening.onerror=e=>{if(e.error==='not-allowed'){micOn=false;speak('Microphone permission was denied. You can allow it in your browser site settings.');render()}};listening.onend=()=>{if(canHear()&&!narratorBusy)try{listening.start()}catch{}};try{listening.start()}catch{}}
 async function startLocalListening(){try{localStream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});localContext=new AudioContext();const source=localContext.createMediaStreamSource(localStream);localProcessor=localContext.createScriptProcessor(4096,1,1);localFrames=[];silenceMs=0;localProcessor.onaudioprocess=e=>{e.outputBuffer.getChannelData(0).fill(0);if(!canHear()||narratorBusy)return;const data=e.inputBuffer.getChannelData(0);localFrames.push(new Float32Array(data));let energy=0;for(let i=0;i<data.length;i++)energy+=data[i]*data[i];energy=Math.sqrt(energy/data.length);if(energy<0.012)silenceMs+=data.length/localContext.sampleRate*1000;else silenceMs=0;if(silenceMs>850&&localFrames.reduce((n,a)=>n+a.length,0)>localContext.sampleRate*.25)submitLocalUtterance()};source.connect(localProcessor);localProcessor.connect(localContext.destination);}catch{micOn=false;speak('Microphone permission was denied or audio capture is unavailable. You can allow it in browser site settings.');render()}}
 function stopLocalListening(){if(localProcessor){localProcessor.disconnect();localProcessor=null}localStream?.getTracks().forEach(t=>t.stop());localStream=null;localContext?.close();localContext=null;localFrames=[]}
@@ -211,6 +212,7 @@ function toggleNarration(fromButton=false){
     voiceOn=false;
     clearTimeout(speechTimer);
     try{speechSynthesis.cancel()}catch{}
+    resumeListening(300);
     persistPrefs();
     const msg = screen === 'welcome' ? WELCOME_GREETING : screen === 'playing' ? `Narration off. ${turnLabel()}.` : 'Narration off.';
     speak(msg,{flush:true,priority:3});
