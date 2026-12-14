@@ -11,7 +11,7 @@ const FILES = 'abcdefgh';
 const app = document.querySelector('#app');
 let chess = new Chess();
 let mode = 'ai', difficulty = 'Medium', humanSide = 'w';
-let screen = 'welcome', menu = null, selection = null, lastMove = null, pendingPromotion = null, pendingKnights = null;
+let screen = 'welcome', menu = null, selection = null, lastMove = null, pendingPromotion = null, pendingKnights = null, menuActions = [];
 let voiceOn = true, micOn = false, highContrast = false, readerMode = false, listening = null, narratorBusy = false;
 let statusText = 'Welcome. Press F and J together to start.';
 let speechTimer = null, held = new Set(), pressedAt = new Map(), keyTimers = new Map(), confirmTimer = null, confirmAction = null;
@@ -61,6 +61,7 @@ function menuView() {
     : screen === 'side' ? [{label:'Play as White',action:()=>startGame('w')},{label:'Play as Black',action:()=>startGame('b')},{label:'Random side',action:()=>startGame(Math.random()<.5?'w':'b')},{label:'Back',action:()=>openMenu(mode==='ai'?'difficulty':'mode')}]
     : screen === 'resume' ? [{label:'Resume your game',action:resumeGame},{label:'New game',action:()=>{localStorage.removeItem(KEY);openMenu('mode')}}]
     : [{label:'Return to game',action:()=>{screen='playing';render()}}];
+  menuActions = choices.map(choice => choice.action);
   return `<section class="welcome-card"><div class="welcome-copy"><span class="eyebrow">PLAY WITHOUT BARRIERS</span><h2>${title}</h2><p>${sub}</p><div class="feature-row"><span>♙&nbsp; Legal chess rules</span><span>◖&nbsp; Spoken move guidance</span><span>⌁&nbsp; Keyboard-safe controls</span></div></div><div class="menu-card" role="group" aria-label="${screen} menu"><div class="menu-title"><span class="menu-dot"></span>${screen === 'welcome'?'WELCOME MENU':screen.toUpperCase().replaceAll('_',' ')}</div><div class="option-list">${choices.map((o,i)=>`<button class="option ${i===0?'active':''}" data-option="${i}"><span class="option-index">0${i+1}</span><span>${o.label}</span><span class="option-arrow">↗</span></button>`).join('')}</div><div class="menu-hint">${screen==='welcome'?'Press F and J together to start':'F next · J repeat · F + J select'}</div></div></section>`;
 }
 
@@ -98,7 +99,7 @@ function bindBoard() {
 }
 
 function bindControls(){
-  document.querySelectorAll('.option').forEach((el)=>el.onclick=()=>selectOption(+el.dataset.option));
+  document.querySelectorAll('.option').forEach((el,i)=>el.onclick=()=>menuActions[i]?.());
 }
 function keyDown(e){
   if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||e.ctrlKey||e.altKey||e.metaKey)return;
@@ -116,7 +117,7 @@ function doSelect(){ if(screen==='welcome'){beginMenu();return;} if(screen==='pl
 function dialogButtons(){return [...document.querySelectorAll('#dialog-root .dialog-card button')].filter(b=>!b.disabled);}
 function dialogKey(code){const actions=dialogButtons();if(confirmAction){const choices=actions.filter(b=>b.id==='confirmNo'||b.id==='confirmYes');if(code==='KeyF'){menu=menu===1?0:1;choices.forEach((b,i)=>b.classList.toggle('active',i===menu));speak(`Confirmation. ${menu===1?'Yes':'No'}.`);}else speak(statusText,{flush:true});return;}const opts=actions.filter(b=>b.classList.contains('option')||b.hasAttribute('data-promotion')||['settingsDone','helpDone'].includes(b.id));if(!opts.length){speak(statusText,{flush:true});return;}if(code==='KeyF'){const current=opts.findIndex(b=>b.classList.contains('active'));menu=((current<0?menu??0:current)+1)%opts.length;opts.forEach((o,i)=>o.classList.toggle('active',i===menu));speak(`${opts[menu].innerText}.`);}else speak(statusText,{flush:true});}
 function dialogSelect(){if(confirmAction){const yes=menu===1;const action=confirmAction;confirmAction=null;closeDialog();if(yes)action();else{speak('No. Returning to the game.',{flush:true});screen='playing';render()}return;}const opts=dialogButtons().filter(b=>b.classList.contains('option')||b.hasAttribute('data-promotion')||['settingsDone','helpDone'].includes(b.id));if(opts.length){const active=opts.findIndex(b=>b.classList.contains('active'));(opts[active<0?menu??0:active]||opts[0]).click();return;}}
-function selectOption(i){const option=document.querySelectorAll('.option')[i];if(!option)return;option.click();}
+function selectOption(i){document.querySelectorAll('.option')[i]?.click();}
 function updateMenuHighlight(){const opts=[...document.querySelectorAll('.option')];if(!opts.length)return;menu=Math.min(menu??0,opts.length-1);opts.forEach((o,i)=>{o.classList.toggle('active',i===menu);if(i===menu)o.setAttribute('aria-current','true');else o.removeAttribute('aria-current')});}
 async function beginMenu(){await loadRemoteSave();let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY)||'null')}catch{}if(saved?.status==='playing'){screen='resume';render();speak('Resume menu. Resume your game. Press F for the next option, F and J together to select.',{flush:true});}else{if(saved)localStorage.removeItem(KEY);openMenu('mode')}}
 function openMenu(next){screen=next;menu=0;render();const name=next==='mode'?'Mode menu':next==='difficulty'?'Difficulty menu':next==='side'?'Side menu':'Menu';speak(`${name}. ${document.querySelector('.option')?.innerText||''}. Press F for the next option, F and J together to select.`,{flush:true});}

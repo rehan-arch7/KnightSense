@@ -2,8 +2,8 @@
 setlocal
 cd /d "%~dp0"
 if not exist "backend\.venv\Scripts\python.exe" (
-  py -3.11 -m venv backend\.venv
-  if errorlevel 1 (echo Python 3.11 is required. & pause & exit /b 1)
+  python -m venv backend\.venv
+  if errorlevel 1 (echo Python 3.11 or newer is required. & pause & exit /b 1)
   backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
   if errorlevel 1 (echo Backend dependency install failed. & pause & exit /b 1)
 )

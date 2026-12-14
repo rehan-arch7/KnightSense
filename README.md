@@ -4,12 +4,12 @@ An audio-first chess game designed so blind, low-vision, and sighted players can
 
 ## Play locally
 
-Requirements: Node.js 18+ and Python 3.11. The browser speech input works in Chrome and Edge; microphone access requires localhost or HTTPS.
+Requirements: Node.js 18+ and Python 3.11 or newer. The browser speech input works in Chrome and Edge; microphone access requires localhost or HTTPS.
 
 ```powershell
 npm ci
-py -3.11 -m venv backend\.venv
-backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+python -m venv backend\.venv
+.\backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 ```
 
 Start the API in one PowerShell window:
@@ -46,9 +46,9 @@ The API defaults to SQLite. Set `DATABASE_URL` to a PostgreSQL URL to use Postgr
 Browser speech is the default and can require Internet, depending on the browser. To run Whisper on the laptop instead, install the optional dependencies into the same backend environment:
 
 ```powershell
-backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-openvino.txt
-backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-models.txt
-backend\.venv\Scripts\python.exe scripts\download_models.py
+.\backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-openvino.txt
+.\backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-models.txt
+.\backend\.venv\Scripts\python.exe scripts\download_models.py
 ```
 
 Model conversion downloads Whisper Tiny from Hugging Face and writes OpenVINO IR files under `models/whisper-tiny-ov`. It needs an Internet connection for the initial download and several GB of temporary disk space. After conversion, set `OPENVINO_DEVICE` to `CPU`, `GPU`, or `AUTO`, restart the API, and choose **Local OpenVINO** (or **Automatic**) in Settings. Check `http://localhost:8000/api/capabilities`. The hosted Docker image disables `/api/stt`; it will not upload recorded audio for OpenVINO inference. Only the local backend accepts microphone audio for this path. Audio clips are processed in memory and are not stored; game moves and preferences are stored under a random device UUID.
@@ -56,7 +56,7 @@ Model conversion downloads Whisper Tiny from Hugging Face and writes OpenVINO IR
 To compare CPU and Iris Xe GPU latency:
 
 ```powershell
-backend\.venv\Scripts\python.exe scripts\benchmark_openvino.py --model models\whisper-tiny-ov --audio recordings\knight-to-c3.wav
+.\backend\.venv\Scripts\python.exe scripts\benchmark_openvino.py --model models\whisper-tiny-ov --audio recordings\knight-to-c3.wav
 ```
 
 Use a short 16-bit mono PCM WAV recording; other sample rates are resampled to 16 kHz. The script warms up both devices, reports recognized text and per-utterance milliseconds, and reports device-specific errors without discarding the other result. Without `--audio`, it measures synthetic silence as a diagnostic rather than a speech benchmark.
