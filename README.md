@@ -73,6 +73,8 @@ Open `http://localhost:8000`. This hosted-style container uses browser speech by
 
 For a static host such as Netlify or Cloudflare Pages, run `npm run build`, publish `dist/`, set `VITE_API_BASE` to the HTTPS API origin plus `/api`, and set that frontend origin in the API's `CORS_ORIGINS`. The static game remains usable when the API is unavailable, with browser-local saves.
 
+For free hosted deployment of the whole stack (Hugging Face Spaces or Render, plus Neon Postgres), see `docs/DEPLOY.md`. Note that Cloudflare Pages and Netlify's free plans reject the 38 MB Stockfish NNUE because of their 25 MiB per-file limit.
+
 ## Source layout
 
 - `src/config.js`, `main.js`, `api.js`: app name/configuration, chess state, controls, speech, and offline-aware API client.
